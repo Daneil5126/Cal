@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
-<title>Business Suite | Workspace UI PM23.7.1</title>
-<meta name="business-build" content="pm23.7.1-live-20261128">
+<title>Business Suite | Workspace UI PM23.7.2</title>
+<meta name="business-build" content="pm23.7.2-live-20261129">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -1357,9 +1357,9 @@ html[data-pm22-mode=master] body.pm-global-dark #page-dashboard #pmGlobalThemeBu
         <select id="sortDirectionSelect"><option value="asc">Ascending</option><option value="desc">Descending</option></select>
       </div>
       <div class="margin-bar">
-        <label>Margin % <input type="number" id="invMarginInput" value="5" step="0.01" min="5" max="10000" readonly></label>
-        <label>SST/VAT Divisor <input type="number" id="sstInputInv" value="0.95" readonly step="0.01" min="0.5" max="1.0" style="width:80px;"></label>
-        <div class="pm237-pricing-actions"><button type="button" id="pm237EditPricing">Edit</button><button type="button" id="pm237SavePricing" hidden>Save</button><button type="button" id="pm237CancelPricing" hidden>Cancel</button><button type="button" id="pm237ResetPricing">5% / 0.95 ↺</button><details class="pm237-inline-help"><summary>(i)</summary><p>Defaults: 5% margin and 0.95 SST/VAT divisor. Edit then Save to apply. Min Sell Price uses at least 5% markup. MSDP/MSRP remain manual.</p></details><span id="pm237PricingStatus" role="status"></span></div><span class="last-updated" id="inventoryCountLabel">0 items</span>
+        <label>Margin % <input type="number" id="invMarginInput" value="5" step="0.01" min="0" max="10000"></label>
+        <label>SST/VAT Divisor <input type="number" id="sstInputInv" value="0.95" step="0.01" min="0.5" max="1.0" style="width:80px;"></label>
+        <span class="last-updated" id="inventoryCountLabel">0 items</span>
       </div>
       <div class="inv-meta-row">
         <span class="inv-meta-badge empty" id="invLastUpdated">🕒 Last updated: N/A</span>
@@ -1611,17 +1611,24 @@ function getFallbackRate() {
   });
 
   const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  // Start each workspace at the defaults; direct input recalculates immediately.
   let inventoryPricing={margin:5,sst:0.95};
   const getLandingSST=()=>inventoryPricing.sst;
-  function bindProtectedInventoryPricing(){
-    const margin=document.getElementById('invMarginInput'),sst=document.getElementById('sstInputInv'),status=document.getElementById('pm237PricingStatus');
-    const draw=editing=>{margin.readOnly=sst.readOnly=!editing;for(const id of ['pm237SavePricing','pm237CancelPricing'])document.getElementById(id).hidden=!editing;document.getElementById('pm237EditPricing').hidden=editing;if(!editing){margin.value=inventoryPricing.margin;sst.value=inventoryPricing.sst;}};
-    const allowed=()=>window.businessEditAccess.require('edit Inventory calculation','inventoryEdit');
-    document.getElementById('pm237EditPricing').onclick=()=>{if(allowed()){status.textContent='';draw(true);margin.focus();}};
-    document.getElementById('pm237CancelPricing').onclick=()=>{status.textContent='';draw(false);};
-    const commit=next=>{inventoryPricing=next;draw(false);status.textContent='Saved';renderInventoryPage();};
-    document.getElementById('pm237SavePricing').onclick=()=>{if(!allowed())return;const m=Number(margin.value),t=Number(sst.value);if(!margin.value.trim()||!sst.value.trim()||!Number.isFinite(m)||m<5||m>10000||!Number.isFinite(t)||t<0.5||t>1){status.textContent='Margin must be at least 5%; SST/VAT must be 0.50–1.00.';return;}commit({margin:m,sst:t});};
-    document.getElementById('pm237ResetPricing').onclick=()=>{if(allowed())commit({margin:5,sst:0.95});};draw(false);
+  function bindLiveInventoryPricing(){
+    const margin=document.getElementById('invMarginInput'),sst=document.getElementById('sstInputInv');
+    for(const [input,key] of [[margin,'margin'],[sst,'sst']]){
+      input.readOnly=false;input.value=String(inventoryPricing[key]);
+      input.addEventListener('input',()=>{
+        if(!window.businessEditAccess.require('edit Inventory calculation','inventoryEdit')){input.value=String(inventoryPricing[key]);return;}
+        const value=input.valueAsNumber;
+        if(!input.value.trim()||!Number.isFinite(value)||!input.validity.valid){input.setAttribute('aria-invalid','true');return;}
+        input.removeAttribute('aria-invalid');inventoryPricing[key]=value;
+        state.currentPage=1;renderInventoryPage();
+      });
+      input.addEventListener('change',()=>{
+        if(!input.value.trim()||!Number.isFinite(input.valueAsNumber)||!input.validity.valid){input.value=String(inventoryPricing[key]);input.removeAttribute('aria-invalid');}
+      });
+    }
   }
 
   const state = { currentPage: 1, pageSize: INITIAL_PAGE_SIZE, sortColumn: -1, sortDirection: 'asc', pieChart: null, clockTimer: null };
@@ -1674,7 +1681,7 @@ function getFallbackRate() {
   const getMargin = () => inventoryPricing.margin;
   const saveMargin = v => {if(!window.businessEditAccess.require('edit Inventory','inventoryEdit'))return;businessStorage.setItem(STORAGE.margin, String(toNumber(v,0)));};
   const calculateLandingCost = uc => (toNumber(uc) / getLandingSST()) / LANDING_FREIGHT;
-  const calculateMinSell = (uc, mp) => calculateLandingCost(uc) * (1 + Math.max(5,toNumber(mp,5))/100);
+  const calculateMinSell = (uc, mp) => calculateLandingCost(uc) * (1 + toNumber(mp,5)/100);
   const calculateSupportRM = (supportUSD) => toNumber(supportUSD) * liveFxRate;
   window.pm234GetSyncCalculation = () => {
     if(!window.pm22MasterApi?.isOwner?.())throw Error('Master access is required.');
@@ -2709,7 +2716,7 @@ function getFallbackRate() {
   window.addEventListener('DOMContentLoaded', () => {
     $('#invMarginInput').value = getMargin();
     $('#invPageSize').value = state.pageSize;
-    $('#sstInputInv').value=0.95;bindProtectedInventoryPricing();
+    $('#sstInputInv').value=0.95;bindLiveInventoryPricing();
     initNavigation();
     updateThresholdsUI();
     bindColumnToggles();
@@ -2731,7 +2738,7 @@ function getFallbackRate() {
     $('#invPageSize').addEventListener('change', e => { state.pageSize=+e.target.value; state.currentPage=1; renderInventoryPage(); });
     $('#sortColumnSelect').addEventListener('change',e=>{const col=+e.target.value;state.sortColumn=col>=0&&window.inventoryDisplayAccess&&!window.inventoryDisplayAccess.allowed(col)?-1:col;state.currentPage=1;renderInventoryPage();});
     $('#sortDirectionSelect').addEventListener('change', e => { state.sortDirection=e.target.value; state.currentPage=1; renderInventoryPage(); });
-    // Calculation inputs commit together only through the explicit Save action.
+    // Margin and SST/VAT inputs are bound to immediate recalculation above.
     $('#invTableHead').addEventListener('click', e => {
       const th = e.target.closest('th[data-col]');
       if(!th) return;
@@ -4743,7 +4750,7 @@ body.pm-global-dark #confirmMsg{color:#f1f5f9!important}
 body.pm-global-dark #confirmCancel{background:#28364b!important;color:#f1f5f9!important;border-color:#72849d!important}
 body.pm-global-dark #confirmOk{background:#b91c1c!important;color:#fff!important}
 </style>
-<script type="application/x-pm215-deferred" id="pm215-build-info">(()=>{let checking=null;const info={version:'PM23.7.1',id:"pm23.7.1-live-20261128",builtAt:"2026-11-28T12:00:00+08:00",environment:location.protocol==='file:'?'Local':'Online'};
+<script type="application/x-pm215-deferred" id="pm215-build-info">(()=>{let checking=null;const info={version:'PM23.7.2',id:"pm23.7.2-live-20261129",builtAt:"2026-11-28T12:00:00+08:00",environment:location.protocol==='file:'?'Local':'Online'};
  info.checkForUpdates=async()=>{if(location.protocol==='file:')return{available:false,message:'Local HTML file. Download the latest verified release to update.'};if(checking)return checking;checking=(async()=>{try{const u=new URL(location.href);u.hash='';const response=await fetch(u.href,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('HTTP '+response.status);const text=await response.text();if(text.length>8*1024*1024)throw Error('Unexpected update response.');const next=text.match(/<meta name="business-build" content="([a-z0-9.-]+)">/)?.[1];if(!next)return{available:false,message:'This server has no verified build identifier. Current '+info.id};return{available:next!==info.id,message:next===info.id?'Current build is up to date: '+info.id:'New build available: '+next+'. Export your pending edits before reloading.'};}catch(error){return{available:false,message:'Update check failed. '+error.message};}finally{checking=null;}})();return checking;};window.businessBuildInfo=Object.freeze(info);})();</script>
 <script id="pm215-storage-bootstrap">/* Replaced by authenticated PM22 bootstrap. */</script>
 <script id="pm221-idle">/* Per-tab inactivity timeout. Network refresh is never user activity. */
@@ -6247,7 +6254,7 @@ body.pm-global-dark #confirmOk{background:#b91c1c!important;color:#fff!important
   viewport.append(track);news.append(caption,viewport,pause);shell.append(news);
   for(const card of document.querySelectorAll('#page-settings .settings-card')){const p=card.querySelector(':scope > p:not([id]):not([class]):not([role])');if(p&&p.textContent.length>100&&!/cost|sensitive|disclos|delete|clear|warning/i.test(p.textContent)){const help=el('details','pm237-inline-help'),summary=el('summary','','(i)');p.before(help);help.append(summary,p);}}
   pause.addEventListener('click',()=>{paused=!paused;news.classList.toggle('pm237-paused',paused);pause.textContent=paused?'▶':'Ⅱ';pause.setAttribute('aria-pressed',String(paused));pause.setAttribute('aria-label',paused?'Resume scrolling notices':'Pause scrolling notices');});
-  function refresh(){frame=0;const info=window.businessBuildInfo;version.textContent='Version '+(info?.version||'PM23.7.1');version.title=info?.id||'';const master=window.pm22MasterApi?.isOwner?.()===true;role.textContent=master?'● Master workspace':'● Verifying access';role.dataset.verified=String(master);const warning=notice.dataset.warning==='true'||/\b(failed|error|could not|unavailable)\b/i.test(document.getElementById('syncStatus')?.textContent||'');news.classList.toggle('pm237-warning',warning);caption.textContent=warning?'NOTICE':'LIVE';const distance=Math.max(0,track.scrollWidth-viewport.clientWidth);news.classList.toggle('pm237-can-scroll',distance>12);news.style.setProperty('--pm237-distance',distance+'px');news.style.setProperty('--pm237-duration',Math.min(70,Math.max(20,distance/24+8))+'s');}
+  function refresh(){frame=0;const info=window.businessBuildInfo;version.textContent='Version '+(info?.version||'PM23.7.2');version.title=info?.id||'';const master=window.pm22MasterApi?.isOwner?.()===true;role.textContent=master?'● Master workspace':'● Verifying access';role.dataset.verified=String(master);const warning=notice.dataset.warning==='true'||/\b(failed|error|could not|unavailable)\b/i.test(document.getElementById('syncStatus')?.textContent||'');news.classList.toggle('pm237-warning',warning);caption.textContent=warning?'NOTICE':'LIVE';const distance=Math.max(0,track.scrollWidth-viewport.clientWidth);news.classList.toggle('pm237-can-scroll',distance>12);news.style.setProperty('--pm237-distance',distance+'px');news.style.setProperty('--pm237-duration',Math.min(70,Math.max(20,distance/24+8))+'s');}
   function schedule(){if(!frame)frame=requestAnimationFrame(refresh);}
   const observer=new MutationObserver(schedule);for(const n of track.children)observer.observe(n,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-warning']});
   if(typeof ResizeObserver==='function'){resize=new ResizeObserver(schedule);resize.observe(viewport);resize.observe(track);}window.addEventListener('BusinessAuthChanged',schedule);window.addEventListener('PM22RoleChanged',schedule);window.addEventListener('resize',schedule);refresh();
