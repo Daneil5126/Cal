@@ -136,8 +136,8 @@ html:not(:has(#page-dashboard.active)) #pm237WorkspaceBar .business-workspace-to
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
-<title>Business Suite | PO Integration PM23.8 RC</title>
-<meta name="business-build" content="pm23.8-po-rc-20261207">
+<title>Business Suite | PM23.8.1</title>
+<meta name="business-build" content="pm23.8.1-20261207">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -4888,7 +4888,7 @@ body.pm-global-dark #confirmMsg{color:#f1f5f9!important}
 body.pm-global-dark #confirmCancel{background:#28364b!important;color:#f1f5f9!important;border-color:#72849d!important}
 body.pm-global-dark #confirmOk{background:#b91c1c!important;color:#fff!important}
 </style>
-<script type="application/x-pm215-deferred" id="pm215-build-info">(()=>{let checking=null;const info={version:'PM23.8 RC',id:"pm23.8-po-rc-20261207",builtAt:"2026-12-04T10:00:00+08:00",environment:location.protocol==='file:'?'Local':'Online'};
+<script type="application/x-pm215-deferred" id="pm215-build-info">(()=>{let checking=null;const info={version:'PM23.8.1',id:"pm23.8.1-20261207",builtAt:"2026-12-07T12:00:00+08:00",environment:location.protocol==='file:'?'Local':'Online'};
  info.checkForUpdates=async()=>{if(location.protocol==='file:')return{available:false,message:'Local HTML file. Download the latest verified release to update.'};if(checking)return checking;checking=(async()=>{try{const u=new URL(location.href);u.hash='';const response=await fetch(u.href,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!response.ok)throw Error('HTTP '+response.status);const text=await response.text();if(text.length>8*1024*1024)throw Error('Unexpected update response.');const next=text.match(/<meta name="business-build" content="([a-z0-9.-]+)">/)?.[1];if(!next)return{available:false,message:'This server has no verified build identifier. Current '+info.id};return{available:next!==info.id,message:next===info.id?'Current build is up to date: '+info.id:'New build available: '+next+'. Export your pending edits before reloading.'};}catch(error){return{available:false,message:'Update check failed. '+error.message};}finally{checking=null;}})();return checking;};window.businessBuildInfo=Object.freeze(info);})();</script>
 <script id="pm215-storage-bootstrap">/* Replaced by authenticated PM22 bootstrap. */</script>
 <script id="pm221-idle">/* Per-tab inactivity timeout. Network refresh is never user activity. */
@@ -6379,6 +6379,41 @@ body.pm-global-dark #confirmOk{background:#b91c1c!important;color:#fff!important
  }
  return {validateNewUser,install};
 });
+</script>
+<style id="pm238-master-price-toolbar">
+#pm237WorkspaceBar .pm238-pm-toolbar{grid-column:1/-1;display:none;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0 7px;border-top:1px solid var(--ui-border)}
+body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display:flex}
+#pm237WorkspaceBar .pm238-pm-toolbar button,#pm237WorkspaceBar .pm238-pm-toolbar summary{min-height:32px;padding:6px 11px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-soft);color:var(--ui-ink);font:600 12px/1.3 system-ui,sans-serif;cursor:pointer;list-style:none}
+#pm237WorkspaceBar .pm238-pm-upload{background:#2164e8!important;border-color:#2164e8!important;color:#fff!important}
+#pm237WorkspaceBar .pm238-pm-menu{position:relative}
+#pm237WorkspaceBar .pm238-pm-menu summary::-webkit-details-marker{display:none}
+#pm237WorkspaceBar .pm238-pm-menu summary:after{content:' ▾'}
+#pm237WorkspaceBar .pm238-pm-menu[open] .pm238-pm-panel{position:absolute;top:calc(100% + 5px);left:0;z-index:200;display:grid;gap:4px;min-width:210px;padding:7px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:10px;box-shadow:0 12px 32px #0003}
+#pm237WorkspaceBar .pm238-pm-panel button{text-align:left;white-space:nowrap}
+@media(max-width:600px){#pm237WorkspaceBar .pm238-pm-toolbar{gap:6px;padding:5px 0}#pm237WorkspaceBar .pm238-pm-toolbar button,#pm237WorkspaceBar .pm238-pm-toolbar summary{min-height:38px}}
+</style>
+<script id="pm238-master-price-toolbar-script">
+(()=>{'use strict';let timer=null,activeDoc=null;
+const items=[['btnExport','Export all products'],['pm214ExportView','Export current view'],['pm214ExportTemplate','Export edit template'],['btnExportMissing','Export missing'],['pm214UndoImport','Undo last import'],['btnAIMemory','AI memory'],['btnMobileView','All fields and filters'],['btnReset','Reset']];
+function install(){
+ const frame=document.getElementById('priceMasterFrame'),shell=document.getElementById('pm237WorkspaceBar');
+ if(!frame||!shell||!window.pm22MasterApi?.isOwner?.())return;
+ let doc;try{doc=frame.contentDocument;}catch{return;}
+ const upload=doc?.getElementById('btnUpload');if(!upload)return;
+ let row=shell.querySelector('.pm238-pm-toolbar');
+ if(!row){row=document.createElement('div');row.className='pm238-pm-toolbar';row.setAttribute('aria-label','Price Master tools');const news=shell.querySelector('#pm237News');if(news)news.before(row);else shell.append(row);}
+ if(row.dataset.ready==='true'&&activeDoc===doc)return;activeDoc=doc;row.dataset.ready='true';row.replaceChildren();
+ const invoke=(id)=>{if(!window.pm22MasterApi?.isOwner?.())return;try{frame.contentWindow.document.getElementById(id)?.click();}catch{}};
+ const up=document.createElement('button');up.type='button';up.className='pm238-pm-upload';up.textContent='Upload price list';up.addEventListener('click',()=>invoke('btnUpload'));row.append(up);
+ const menu=document.createElement('details');menu.className='pm238-pm-menu';const summary=document.createElement('summary');summary.textContent='Tools';menu.append(summary);const panel=document.createElement('div');panel.className='pm238-pm-panel';
+ for(const [id,label]of items){if(!doc.getElementById(id))continue;const button=document.createElement('button');button.type='button';button.textContent=label;button.addEventListener('click',()=>{menu.open=false;invoke(id);});panel.append(button);}
+ menu.append(panel);row.append(menu);
+ let style=doc.getElementById('pm238-english-tools');if(!style){style=doc.createElement('style');style.id='pm238-english-tools';doc.head.append(style);}style.textContent='.pm238-tools>summary{font-size:0!important}.pm238-tools>summary:after{content:"Tools";font:inherit;font-size:13px}';
+ const old=doc.querySelector('.test-banner .toolbar-actions');if(old)old.style.setProperty('display','none','important');
+}
+function start(){if(timer)return;timer=setInterval(()=>{install();const frame=document.getElementById('priceMasterFrame');if(frame?.contentDocument?.getElementById('btnUpload')){clearInterval(timer);timer=null;}},500);}
+document.addEventListener('DOMContentLoaded',start);window.addEventListener('PM22RoleChanged',start);window.addEventListener('BusinessAuthChanged',start);document.addEventListener('click',event=>{if(event.target.closest('[data-page="price-master"]'))start();});start();
+})();
 </script>
 <script id="pm237-status-bar" type="application/x-pm215-deferred">/* Presentation only. Existing status nodes and button handlers retain ownership. */
 (()=>{'use strict';let installed=false,frame=0,paused=false,resize;
