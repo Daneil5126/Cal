@@ -3739,7 +3739,7 @@ function getFallbackRate() {
   }
   async function request(path,options={},token=session?.access_token,track=true){
     const controller=new AbortController(), born=generation;
-    const timer=setTimeout(()=>controller.abort(new DOMException('Cloud request timed out','AbortError')),path.includes('/functions/')?30000:15000);
+    const timer=setTimeout(()=>controller.abort(new DOMException('Cloud request timed out','AbortError')),path.includes('/functions/')?30000:path.includes('/rpc/business_commit_price_edits')?45000:15000);
     controllers.add(controller);
     try{
       const response=await fetch(url+path,{...options,cache:'no-store',signal:controller.signal,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});
@@ -3804,7 +3804,7 @@ function getFallbackRate() {
     try{
       while(pending.size){
         if(!current()||pendingOwner!==account)throw new Error('Sign in to the account that owns the pending edits.');
-        const batch=[...pending.entries()];if(batch.some(([,row])=>row.expected?.known!==true))throw new Error('Recovered edits need a fresh comparison baseline. Click Sync edits to review and confirm rebasing; no cloud values were overwritten.');
+        const batch=[...pending.entries()].slice(0,200);if(batch.some(([,row])=>row.expected?.known!==true))throw new Error('Recovered edits need a fresh comparison baseline. Click Sync edits to review and confirm rebasing; no cloud values were overwritten.');
         const payload=batch.map(([,row])=>({item_code:row.item_code,field_name:row.field_name,field_value:row.field_value,expected_exists:row.expected.exists,expected_value:row.expected.value}));
         const accepted=await request('/rest/v1/rpc/business_commit_price_edits',{method:'POST',body:JSON.stringify({p_edits:payload})});
         if(!accepted||!Number.isInteger(accepted.applied)||!Number.isInteger(accepted.unchanged)||accepted.applied+accepted.unchanged!==batch.length)throw new Error('Cloud did not acknowledge the complete safe batch. The local receipt was retained.');
