@@ -4305,7 +4305,7 @@ function getFallbackRate() {
     window.addEventListener('online',()=>realtimeRestart());
   }
   let inboundRefreshTimer=null;
-  function refreshInboundEdits(){ try{rtEnsure();}catch{} if(document.visibilityState==='hidden'||navigator.onLine===false||window.businessWriter?.canWrite?.()===false||busy===generation)return; if(!session)return; if(Date.now()<syncCooldownUntil)return; void refresh().catch(()=>{});
+  function refreshInboundEdits(){ try{rtEnsure();}catch{} if(document.visibilityState==='hidden'||navigator.onLine===false||window.businessWriter?.canWrite?.()===false||busy===generation)return; if(!session)return; if(syncAutoPaused)return; if(Date.now()<syncCooldownUntil)return; void refresh().catch(()=>{});
   }
   function inboundPollMs(){return realtimePollingRelief?60000:inboundRefreshMs;}
   function inboundPollReset(){if(inboundRefreshTimer!==null){stopInboundRefresh();startInboundRefresh();}}
