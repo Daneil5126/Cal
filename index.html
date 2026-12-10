@@ -3602,7 +3602,7 @@ function getFallbackRate() {
   const signOutButton=document.getElementById('pmCloudSignOut'), sync=document.getElementById('pmCloudSync');
   const pending=new Map(), controllers=new Set();
   let session=null, verified=false, expiresAt=0, generation=0, pendingOwner=null, serverRole=null;
-  let records=[], busy=null, refreshPromise=null, expiryTimer, renewalTimer; let syncRetryTimer=null, syncFailures=0, syncCooldownUntil=0;
+  let records=[], busy=null, refreshPromise=null, expiryTimer, renewalTimer; let syncRetryTimer=null, syncFailures=0, syncCooldownUntil=0, syncAutoPaused=false; const syncAutoRetryLimit=4;
   const recordKey=row=>JSON.stringify([row.item_code,row.field_name]);
   let baselineOwner=null;
   async function readServerRecords(account){
@@ -3727,7 +3727,7 @@ function getFallbackRate() {
     window.dispatchEvent(new CustomEvent('BusinessAuthChanged',{detail:authState()}));
   }
   function clearTimers(){clearTimeout(expiryTimer);clearTimeout(renewalTimer);}
-  function lock(text){serverRole=null;verified=false;clearTimers();records=[];announce();publish();if(text)status(text);}
+  function lock(text){try{realtimeStop();}catch{} serverRole=null;verified=false;clearTimers();records=[];announce();publish();if(text)status(text);}
   function expiration(value){
     let tokenExpiry=0;
     try{tokenExpiry=Number(JSON.parse(atob(value.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp)*1000;}catch{}
@@ -3775,7 +3775,7 @@ function getFallbackRate() {
     if(outboxIssue&&!loadOutbox())throw new Error('Pending edits could not be recovered. Export or explicitly discard the stored recovery data before signing in. '+outboxIssue);
     if(pending.size&&pendingOwner!==user.id)throw new Error('Pending edits belong to another account. Sign in to that account, or export and explicitly discard them first.');
     if(Date.now()>=deadline)throw new Error('Session expired. Sign in again.');
-    session={...candidate,user};expiresAt=deadline;verified=true;clearTimers();
+    session={...candidate,user};expiresAt=deadline;verified=true;clearTimers();try{realtimeRestart();}catch{}
     expiryTimer=setTimeout(()=>{if(session===current)lock('Session expired. Sign in again. Pending edits are retained.');},Math.min(deadline-Date.now(),2147483647));
     const current=session;
     if(candidate.refresh_token)renewalTimer=setTimeout(()=>{if(session===current)void refreshSession().catch(()=>{});},Math.max(1000,Math.min(deadline-Date.now()-30000,2147483647)));
@@ -3823,9 +3823,9 @@ function getFallbackRate() {
       for(const [id,row] of pending)combined.set(id,row);
       records=[...combined.values()];publish();
       syncFailures=0;syncCooldownUntil=0;status(pending.size?'Saving newer edits…':'Edits synced · '+new Date().toLocaleTimeString());
-    }catch(error){if(born===generation){syncFailures++;const d=Math.min(60000,5000*Math.pow(2,Math.min(syncFailures,4)));syncCooldownUntil=Date.now()+d;status(error.message+(pending.size?' Edits are pending. Sync edits to retry or export before signing out.':'')+' Retrying in '+Math.round(d/1000)+'s.');}return;}
+    }catch(error){if(born===generation){syncFailures++;const d=Math.min(60000,5000*Math.pow(2,Math.min(syncFailures,4)));syncCooldownUntil=Date.now()+d;const paused=syncFailures>=syncAutoRetryLimit;syncAutoPaused=paused;status(error.message+(pending.size?' Edits are pending. Sync edits to retry or export before signing out.':'')+(paused?' Automatic retry paused after '+syncFailures+' attempts; nothing is lost. Press Sync edits to try again.':' Retrying in '+Math.round(d/1000)+'s.'));}return;}
     finally{if(busy===born)busy=null;announce();}
-    if(pending.size&&current()){ if(syncRetryTimer===null){ const delay=Math.min(60000,5000*Math.pow(2,Math.min(syncFailures,4))); syncCooldownUntil=Date.now()+delay; syncRetryTimer=setTimeout(()=>{ syncRetryTimer=null; if(current())void refresh().catch(()=>{}); },delay); } }
+    if(pending.size&&current()&&!syncAutoPaused){ if(syncRetryTimer===null){ const delay=Math.min(60000,5000*Math.pow(2,Math.min(syncFailures,4))); syncCooldownUntil=Date.now()+delay; syncRetryTimer=setTimeout(()=>{ syncRetryTimer=null; if(current())void refresh().catch(()=>{}); },delay); } }
   }
   function queue(){transactionFailure='Saving requires an awaited durable transaction.';return false;}
   async function queueAsync(itemCode,field,value){const prepared=prepareTransaction([{item_code:itemCode,field_name:field,field_value:value}]);return prepared?await prepared.commitAsync():false;}
@@ -3842,7 +3842,7 @@ function getFallbackRate() {
     function storagePlan(){
       if(!valid())throw new Error('The signed-in session or editing tab changed before saving.');
       const next=new Map(pending);for(const row of rows)next.set(recordKey(row),outboxRow({...row,expected:expectedFor(row)},owner));
-      return outboxPlan(next,owner,valid,()=>{done=true;transactionFailure='';queueMicrotask(async ()=>{announce();if(Date.now()>=syncCooldownUntil)void (await refresh());});});
+      return outboxPlan(next,owner,valid,()=>{done=true;transactionFailure='';queueMicrotask(async ()=>{announce();syncAutoPaused=false;syncFailures=0;if(Date.now()>=syncCooldownUntil||syncRetryTimer===null)void (await refresh());});});
     }
     return {cancel(){done=true;},storagePlan,commit(){reject('Saving requires an awaited durable transaction.');return false;},async commitAsync(extraWrites=[]){
       try{return await businessStorage.atomicAsync(()=>{const plan=storagePlan();return {...plan,writes:[...extraWrites,...plan.writes]};});}
@@ -4222,6 +4222,7 @@ function getFallbackRate() {
     finally{form.elements.password.value='';submit.disabled=false;}
   });
   async function syncNow(){
+    syncFailures=0;syncAutoPaused=false;syncCooldownUntil=0;if(syncRetryTimer!==null){clearTimeout(syncRetryTimer);syncRetryTimer=null;}
     if(canEdit()&&pending.size&&[...pending.values()].some(row=>row.expected?.known!==true)){
       const owner=session.user.id,born=generation;
       try{const latest=await readServerRecords(owner);if(!canEdit()||generation!==born||session.user.id!==owner)return;
@@ -4235,21 +4236,92 @@ function getFallbackRate() {
   // Dashboard inventory feed. Refresh visible devices without allowing two
   // requests for the same session generation to overlap.
   const inboundRefreshMs=15000;
-  let inboundRefreshTimer=null;
-  function refreshInboundEdits(){ if(document.visibilityState==='hidden'||navigator.onLine===false||window.businessWriter?.canWrite?.()===false||busy===generation)return; if(!session)return; if(Date.now()<syncCooldownUntil)return; void refresh().catch(()=>{});
+  /* --- Realtime price-edit feed --- */
+  let rtSocket=null, rtRef=0, rtHeartbeatTimer=null, rtReconnectTimer=null, rtRefreshTimer=null;
+  let rtAttempts=0, rtJoinedAt=0, rtVerified=false, realtimePollingRelief=false;
+  const RT_TABLE='price_master_edits';
+  const RT_TOPIC='realtime:public:'+RT_TABLE;
+  function rtEndpoint(){return url.replace(/^https:/,'wss:').replace(/^http:/,'ws:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(key)+'&vsn=1.0.0';}
+  function rtSend(socket,payload){try{socket.send(JSON.stringify(payload));}catch{}}
+  function rtClearTimers(){if(rtHeartbeatTimer){clearInterval(rtHeartbeatTimer);rtHeartbeatTimer=null;}if(rtReconnectTimer){clearTimeout(rtReconnectTimer);rtReconnectTimer=null;}if(rtRefreshTimer){clearTimeout(rtRefreshTimer);rtRefreshTimer=null;}}
+  function realtimeStop(){
+    rtClearTimers();
+    const socket=rtSocket;rtSocket=null;
+    if(socket){try{socket.onclose=null;socket.onopen=null;socket.onmessage=null;socket.onerror=null;socket.close();}catch{}}
+    const relief=realtimePollingRelief;
+    realtimePollingRelief=false;rtJoinedAt=0;rtVerified=false;
+    if(relief)inboundPollReset();
   }
+  function rtScheduleReconnect(){
+    if(rtReconnectTimer||!session||!canEdit())return;
+    if(document.visibilityState==='hidden'||navigator.onLine===false)return;
+    rtAttempts++;if(rtAttempts>12)return;
+    const delay=Math.min(30000,1500*Math.pow(2,Math.min(rtAttempts,4)));
+    rtReconnectTimer=setTimeout(()=>{rtReconnectTimer=null;rtEnsure();},delay);
+  }
+  function realtimeOpen(){
+    let socket;try{socket=new WebSocket(rtEndpoint());}catch{rtAttempts++;return;}
+    rtSocket=socket;
+    socket.onopen=()=>{
+      if(rtSocket!==socket)return;
+      rtAttempts=0;
+      rtRef++;rtSend(socket,{topic:RT_TOPIC,event:'phx_join',payload:{config:{postgres_changes:[{event:'*',schema:'public',table:RT_TABLE}]},access_token:(session&&session.access_token)||null},ref:String(rtRef)});
+      rtHeartbeatTimer=setInterval(()=>{
+        if(rtSocket!==socket)return;
+        rtRef++;rtSend(socket,{topic:'phoenix',event:'heartbeat',payload:{},ref:String(rtRef)});
+        if(rtJoinedAt&&!rtVerified&&Date.now()-rtJoinedAt>90000){rtJoinedAt=Date.now();if(realtimePollingRelief){realtimePollingRelief=false;inboundPollReset();}}
+      },25000);
+    };
+    socket.onmessage=event=>{
+      if(rtSocket!==socket)return;
+      let message;try{message=JSON.parse(event.data);}catch{return;}
+      const topic=String(message.topic||'');
+      if(message.event==='phx_reply'){if(topic!==RT_TOPIC)return;if(message.payload&&message.payload.status==='ok'){rtJoinedAt=Date.now();rtVerified=false;rtAttempts=0;realtimePollingRelief=true;inboundPollReset();}else{try{socket.close();}catch{}}return;}
+      if(topic!==RT_TOPIC)return;
+      if(message.event==='postgres_changes'){rtVerified=true;if(rtRefreshTimer)return;rtRefreshTimer=setTimeout(()=>{rtRefreshTimer=null;refreshInboundEdits();},700);return;}
+      if(message.event==='phx_error'||message.event==='phx_close'){try{socket.close();}catch{}}
+    };
+    socket.onclose=()=>{
+      if(rtSocket!==socket)return;
+      rtSocket=null;
+      if(rtHeartbeatTimer){clearInterval(rtHeartbeatTimer);rtHeartbeatTimer=null;}
+      const relief=realtimePollingRelief;realtimePollingRelief=false;rtJoinedAt=0;rtVerified=false;
+      if(relief)inboundPollReset();
+      rtScheduleReconnect();
+    };
+    socket.onerror=()=>{try{socket.close();}catch{}};
+  }
+  function rtEnsure(){
+    if(rtSocket||rtReconnectTimer)return;
+    if(!session||!canEdit())return;
+    if(document.visibilityState==='hidden'||navigator.onLine===false)return;
+    if(rtAttempts>12)return;
+    realtimeOpen();
+  }
+  function realtimeRestart(){realtimeStop();rtAttempts=0;rtEnsure();}
+  function installRealtimeEdits(){
+    rtEnsure();
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')realtimeStop();else rtEnsure();});
+    window.addEventListener('online',()=>realtimeRestart());
+  }
+  let inboundRefreshTimer=null;
+  function refreshInboundEdits(){ try{rtEnsure();}catch{} if(document.visibilityState==='hidden'||navigator.onLine===false||window.businessWriter?.canWrite?.()===false||busy===generation)return; if(!session)return; if(Date.now()<syncCooldownUntil)return; void refresh().catch(()=>{});
+  }
+  function inboundPollMs(){return realtimePollingRelief?60000:inboundRefreshMs;}
+  function inboundPollReset(){if(inboundRefreshTimer!==null){stopInboundRefresh();startInboundRefresh();}}
   function startInboundRefresh(){
-    if(inboundRefreshTimer===null)inboundRefreshTimer=setInterval(()=>refreshInboundEdits(),inboundRefreshMs);
+    if(inboundRefreshTimer===null)inboundRefreshTimer=setInterval(()=>refreshInboundEdits(),inboundPollMs());
   }
   function stopInboundRefresh(){
     if(inboundRefreshTimer!==null){clearInterval(inboundRefreshTimer);inboundRefreshTimer=null;}
   }
-  if(sync)sync.title='Sync saved edits. While signed in and online, this visible editing tab refreshes cloud edits every 15 seconds.';
+  if(sync)sync.title='Sync saved edits. While signed in and online, this tab applies cloud edits instantly from another device, with a 15 second polling fallback.';
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='hidden')refreshInboundEdits();});
   window.addEventListener('online',()=>refreshInboundEdits());
   window.addEventListener('pagehide',stopInboundRefresh);
   window.addEventListener('pageshow',()=>{startInboundRefresh();refreshInboundEdits();});
   startInboundRefresh();
+  installRealtimeEdits();
 
   window.addEventListener('focus',()=>refreshInboundEdits());
   window.addEventListener('beforeunload',event=>{if(!window.pm221Idle?.forcingReload&&!window.pm236Session?.ending&&pending.size&&window.businessWriter?.holdsLock?.()!==false){event.preventDefault();event.returnValue='';}});
