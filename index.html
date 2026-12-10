@@ -3737,7 +3737,12 @@ function getFallbackRate() {
     if(!Number.isFinite(deadline)||deadline<=Date.now())throw new Error('Session expired. Sign in again.');
     return deadline;
   }
+  let cloudGate=Promise.resolve();
   async function request(path,options={},token=session?.access_token,track=true){
+    const previous=cloudGate;let releaseGate;cloudGate=new Promise(resolve=>{releaseGate=resolve;});
+    try{await previous;return await requestInner(path,options,token,track);}finally{releaseGate();}
+  }
+  async function requestInner(path,options={},token=session?.access_token,track=true){
     const controller=new AbortController(), born=generation;
     const timer=setTimeout(()=>controller.abort(new DOMException('Cloud request timed out','AbortError')),path.includes('/functions/')?30000:path.includes('/rpc/business_commit_price_edits')?45000:15000);
     controllers.add(controller);
