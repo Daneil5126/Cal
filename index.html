@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-pm22-mode="login">
-<head><link rel="icon" href="data:,">
+<head>
 <style id="purchase-system-style">#page-purchase{--sf:var(--surface,#fff);--ink:var(--text,#16202c);--mute:var(--muted,#5d6a7a);--line:var(--border,#dce2ea);--pri:var(--primary,#1d5fd8);--ok:var(--success,#0a7a63);--er:var(--danger,#b42318);--wn:#b45309;--bg2:var(--surface-muted,#f4f6f9);--pri2:#e6effd;--ok2:#ddf3ed;--wn2:#fff0d3;--er2:#fdebe9;--pri2:color-mix(in srgb,var(--pri) 16%,var(--sf));--ok2:color-mix(in srgb,var(--ok) 16%,var(--sf));--wn2:color-mix(in srgb,var(--wn) 18%,var(--sf));--er2:color-mix(in srgb,var(--er) 16%,var(--sf));color:var(--ink);font-size:15px;line-height:1.5}
 #page-purchase *{box-sizing:border-box}
 #page-purchase h2,#page-purchase h3{margin:0}
@@ -3025,7 +3025,7 @@ function getFallbackRate() {
   function updateAppliedRateDisplay() { let applied=getAppliedRate(); els.appliedRateSpan.innerText=applied.toFixed(4); if(applied<=0&&!lastSystemError) lastSystemError=t('errorRate'); else if(applied>0&&lastSystemError===t('errorRate')) lastSystemError=''; els.errorDiv.innerText=lastSystemError||''; }
   async function fetchMarketRate() {
     try {
-      const controller = new AbortController(); const timeoutId = setTimeout(()=>controller.abort(new DOMException('Rate request timed out (15s)','AbortError')),15000);
+      const controller = new AbortController(); const timeoutId = setTimeout(()=>controller.abort(),8000);
       const res=await fetch('https://liverate.daneilgoh.workers.dev',{signal:controller.signal}); clearTimeout(timeoutId);
       if(!res.ok) throw new Error(`HTTP ${res.status}`);
       const data=await res.json();
@@ -3602,7 +3602,7 @@ function getFallbackRate() {
   const signOutButton=document.getElementById('pmCloudSignOut'), sync=document.getElementById('pmCloudSync');
   const pending=new Map(), controllers=new Set();
   let session=null, verified=false, expiresAt=0, generation=0, pendingOwner=null, serverRole=null;
-  let records=[], busy=null, refreshPromise=null, expiryTimer, renewalTimer; let syncRetryTimer=null, syncFailures=0, syncCooldownUntil=0, syncAutoPaused=false; const syncAutoRetryLimit=4;
+  let records=[], busy=null, refreshPromise=null, expiryTimer, renewalTimer;
   const recordKey=row=>JSON.stringify([row.item_code,row.field_name]);
   let baselineOwner=null;
   async function readServerRecords(account){
@@ -3727,7 +3727,7 @@ function getFallbackRate() {
     window.dispatchEvent(new CustomEvent('BusinessAuthChanged',{detail:authState()}));
   }
   function clearTimers(){clearTimeout(expiryTimer);clearTimeout(renewalTimer);}
-  function lock(text){try{realtimeStop();}catch{} serverRole=null;verified=false;clearTimers();records=[];announce();publish();if(text)status(text);}
+  function lock(text){serverRole=null;verified=false;clearTimers();records=[];announce();publish();if(text)status(text);}
   function expiration(value){
     let tokenExpiry=0;
     try{tokenExpiry=Number(JSON.parse(atob(value.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp)*1000;}catch{}
@@ -3737,14 +3737,9 @@ function getFallbackRate() {
     if(!Number.isFinite(deadline)||deadline<=Date.now())throw new Error('Session expired. Sign in again.');
     return deadline;
   }
-  let cloudGate=Promise.resolve();
   async function request(path,options={},token=session?.access_token,track=true){
-    const previous=cloudGate;let releaseGate;cloudGate=new Promise(resolve=>{releaseGate=resolve;});
-    try{await previous;return await requestInner(path,options,token,track);}finally{releaseGate();}
-  }
-  async function requestInner(path,options={},token=session?.access_token,track=true){
     const controller=new AbortController(), born=generation;
-    const timer=setTimeout(()=>controller.abort(new DOMException('Cloud request timed out','AbortError')),path.includes('/functions/')?30000:path.includes('/rpc/business_commit_price_edits')?45000:15000);
+    const timer=setTimeout(()=>controller.abort(),path.includes('/functions/')?30000:15000);
     controllers.add(controller);
     try{
       const response=await fetch(url+path,{...options,cache:'no-store',signal:controller.signal,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});
@@ -3775,7 +3770,7 @@ function getFallbackRate() {
     if(outboxIssue&&!loadOutbox())throw new Error('Pending edits could not be recovered. Export or explicitly discard the stored recovery data before signing in. '+outboxIssue);
     if(pending.size&&pendingOwner!==user.id)throw new Error('Pending edits belong to another account. Sign in to that account, or export and explicitly discard them first.');
     if(Date.now()>=deadline)throw new Error('Session expired. Sign in again.');
-    session={...candidate,user};expiresAt=deadline;verified=true;clearTimers();try{realtimeRestart();}catch{}
+    session={...candidate,user};expiresAt=deadline;verified=true;clearTimers();
     expiryTimer=setTimeout(()=>{if(session===current)lock('Session expired. Sign in again. Pending edits are retained.');},Math.min(deadline-Date.now(),2147483647));
     const current=session;
     if(candidate.refresh_token)renewalTimer=setTimeout(()=>{if(session===current)void refreshSession().catch(()=>{});},Math.max(1000,Math.min(deadline-Date.now()-30000,2147483647)));
@@ -3809,7 +3804,7 @@ function getFallbackRate() {
     try{
       while(pending.size){
         if(!current()||pendingOwner!==account)throw new Error('Sign in to the account that owns the pending edits.');
-        const batch=[...pending.entries()].slice(0,200);if(batch.some(([,row])=>row.expected?.known!==true))throw new Error('Recovered edits need a fresh comparison baseline. Click Sync edits to review and confirm rebasing; no cloud values were overwritten.');
+        const allPending=[...pending.entries()];if(allPending.some(([,row])=>row.expected?.known!==true))throw new Error('Recovered edits need a fresh comparison baseline. Click Sync edits to review and confirm rebasing; no cloud values were overwritten.');const batch=allPending.slice(0,100);if(allPending.length>batch.length)status('Syncing edits… '+(allPending.length-batch.length)+' more after this batch');
         const payload=batch.map(([,row])=>({item_code:row.item_code,field_name:row.field_name,field_value:row.field_value,expected_exists:row.expected.exists,expected_value:row.expected.value}));
         const accepted=await request('/rest/v1/rpc/business_commit_price_edits',{method:'POST',body:JSON.stringify({p_edits:payload})});
         if(!accepted||!Number.isInteger(accepted.applied)||!Number.isInteger(accepted.unchanged)||accepted.applied+accepted.unchanged!==batch.length)throw new Error('Cloud did not acknowledge the complete safe batch. The local receipt was retained.');
@@ -3822,10 +3817,10 @@ function getFallbackRate() {
       const combined=new Map(result.map(row=>[recordKey(row),row]));
       for(const [id,row] of pending)combined.set(id,row);
       records=[...combined.values()];publish();
-      syncFailures=0;syncCooldownUntil=0;status(pending.size?'Saving newer edits…':'Edits synced · '+new Date().toLocaleTimeString());
-    }catch(error){if(born===generation){syncFailures++;const d=Math.min(60000,5000*Math.pow(2,Math.min(syncFailures,4)));syncCooldownUntil=Date.now()+d;const paused=syncFailures>=syncAutoRetryLimit;syncAutoPaused=paused;status(error.message+(pending.size?' Edits are pending. Sync edits to retry or export before signing out.':'')+(paused?' Automatic retry paused after '+syncFailures+' attempts; nothing is lost. Press Sync edits to try again.':' Retrying in '+Math.round(d/1000)+'s.'));}return;}
+      status(pending.size?'Saving newer edits…':'Edits synced · '+new Date().toLocaleTimeString());
+    }catch(error){if(born===generation)status(error.message+(pending.size?' Edits are pending. Sync edits to retry or export before signing out.':''));return;}
     finally{if(busy===born)busy=null;announce();}
-    if(pending.size&&current()&&!syncAutoPaused){ if(syncRetryTimer===null){ const delay=Math.min(60000,5000*Math.pow(2,Math.min(syncFailures,4))); syncCooldownUntil=Date.now()+delay; syncRetryTimer=setTimeout(()=>{ syncRetryTimer=null; if(current())void refresh().catch(()=>{}); },delay); } }
+    if(pending.size&&current())void (await refresh());
   }
   function queue(){transactionFailure='Saving requires an awaited durable transaction.';return false;}
   async function queueAsync(itemCode,field,value){const prepared=prepareTransaction([{item_code:itemCode,field_name:field,field_value:value}]);return prepared?await prepared.commitAsync():false;}
@@ -3842,7 +3837,7 @@ function getFallbackRate() {
     function storagePlan(){
       if(!valid())throw new Error('The signed-in session or editing tab changed before saving.');
       const next=new Map(pending);for(const row of rows)next.set(recordKey(row),outboxRow({...row,expected:expectedFor(row)},owner));
-      return outboxPlan(next,owner,valid,()=>{done=true;transactionFailure='';queueMicrotask(async ()=>{announce();syncAutoPaused=false;syncFailures=0;if(Date.now()>=syncCooldownUntil||syncRetryTimer===null)void (await refresh());});});
+      return outboxPlan(next,owner,valid,()=>{done=true;transactionFailure='';queueMicrotask(async ()=>{announce();void (await refresh());});});
     }
     return {cancel(){done=true;},storagePlan,commit(){reject('Saving requires an awaited durable transaction.');return false;},async commitAsync(extraWrites=[]){
       try{return await businessStorage.atomicAsync(()=>{const plan=storagePlan();return {...plan,writes:[...extraWrites,...plan.writes]};});}
@@ -3865,7 +3860,7 @@ function getFallbackRate() {
     if(options.discardPending){discardInProgress=true;try{await writeOutboxAsync(new Map(),null,true);}catch(error){discardInProgress=false;status('Stored pending edits could not be discarded. They were retained. '+String(error?.message||error));announce();return {ok:false,reason:'storage',pendingCount:pending.size};}}
     discardInProgress=false;
     const token=session?.access_token;++generation;clearTimers();
-    for(const controller of controllers)controller.abort(new DOMException('Session ended or account changed','AbortError'));
+    for(const controller of controllers)controller.abort();
     session=null;serverRole=null;verified=false;expiresAt=0;records=[];refreshPromise=null;
     if(options.discardPending){pending.clear();pendingOwner=null;outboxIssue='';outboxRaw=null;window.dispatchEvent(new Event('BusinessWriterRecoveryReady'));}
     announce();publish();status('Signed out');
@@ -3880,7 +3875,7 @@ function getFallbackRate() {
   async function recoverWriterState(){
     await businessStorage.refreshAsync();
     if(window.businessWriter?.holdsLock?.()!==true)return false;
-    ++generation;clearTimers();for(const controller of controllers)controller.abort(new DOMException('Session ended or account changed','AbortError'));
+    ++generation;clearTimers();for(const controller of controllers)controller.abort();
     session=null;verified=false;expiresAt=0;busy=null;refreshPromise=null;records=[];
     const recovered=loadOutbox();announce();publish();
     if(!recovered){status('Stored pending edits need recovery. Export or explicitly discard them before editing. '+outboxIssue);return false;}
@@ -4065,7 +4060,7 @@ function getFallbackRate() {
     return {email,password};
   }
   async function pm233UserAdminRequest(body){
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(new DOMException('Request timed out','AbortError')),30000);controllers.add(controller);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);controllers.add(controller);
     try{
       const response=await fetch(url+'/functions/v1/business-suite-admin',{method:'POST',cache:'no-store',redirect:'error',signal:controller.signal,headers:{apikey:key,'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)});
       const reader=response.body?.getReader();let total=0,parts=[];
@@ -4110,7 +4105,7 @@ function getFallbackRate() {
     if(!['inventory','sales'].includes(kind))throw new Error('Invalid feed.');
     await checkMasterRole();
     const born=generation,account=session.user.id,controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(new DOMException('Request timed out','AbortError')),30000);controllers.add(controller);let stage='source configuration';
+    const timer=setTimeout(()=>controller.abort(),30000);controllers.add(controller);let stage='source configuration';
     const assertCurrent=()=>{if(born!==generation||!isMaster()||session?.user?.id!==account)throw new Error('The signed-in account changed.');if(controller.signal.aborted)throw new DOMException('Sync timed out.','AbortError');};
     try{
       let source=await window.pm232SyncSources?.get(kind);
@@ -4156,7 +4151,7 @@ function getFallbackRate() {
   }
   function endForInactivity(reason){
     const token=session?.access_token;++generation;clearTimers();stopInboundRefresh();
-    for(const controller of controllers)controller.abort(new DOMException('Session ended or account changed','AbortError'));
+    for(const controller of controllers)controller.abort();
     session=null;serverRole=null;verified=false;expiresAt=0;records=[];busy=null;refreshPromise=null;
     // Preserve the durable pending queue; in-flight transactions recheck their auth guard.
     announce();publish();status(reason||'Signed out after 20 minutes without activity. Saved pending edits are retained.');
@@ -4212,7 +4207,7 @@ function getFallbackRate() {
   if(form)form.addEventListener('submit',async event=>{
     event.preventDefault();const submit=form.querySelector('button');submit.disabled=true;
     const born=++generation;session=null;expiresAt=0;refreshPromise=null;
-    for(const controller of controllers)controller.abort(new DOMException('Session ended or account changed','AbortError'));
+    for(const controller of controllers)controller.abort();
     lock();
     try{
       const email=form.elements.email.value.trim(),password=form.elements.password.value;
@@ -4222,7 +4217,6 @@ function getFallbackRate() {
     finally{form.elements.password.value='';submit.disabled=false;}
   });
   async function syncNow(){
-    syncFailures=0;syncAutoPaused=false;syncCooldownUntil=0;if(syncRetryTimer!==null){clearTimeout(syncRetryTimer);syncRetryTimer=null;}
     if(canEdit()&&pending.size&&[...pending.values()].some(row=>row.expected?.known!==true)){
       const owner=session.user.id,born=generation;
       try{const latest=await readServerRecords(owner);if(!canEdit()||generation!==born||session.user.id!==owner)return;
@@ -4236,92 +4230,24 @@ function getFallbackRate() {
   // Dashboard inventory feed. Refresh visible devices without allowing two
   // requests for the same session generation to overlap.
   const inboundRefreshMs=15000;
-  /* --- Realtime price-edit feed --- */
-  let rtSocket=null, rtRef=0, rtHeartbeatTimer=null, rtReconnectTimer=null, rtRefreshTimer=null;
-  let rtAttempts=0, rtJoinedAt=0, rtVerified=false, realtimePollingRelief=false;
-  const RT_TABLE='price_master_edits';
-  const RT_TOPIC='realtime:public:'+RT_TABLE;
-  function rtEndpoint(){return url.replace(/^https:/,'wss:').replace(/^http:/,'ws:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(key)+'&vsn=1.0.0';}
-  function rtSend(socket,payload){try{socket.send(JSON.stringify(payload));}catch{}}
-  function rtClearTimers(){if(rtHeartbeatTimer){clearInterval(rtHeartbeatTimer);rtHeartbeatTimer=null;}if(rtReconnectTimer){clearTimeout(rtReconnectTimer);rtReconnectTimer=null;}if(rtRefreshTimer){clearTimeout(rtRefreshTimer);rtRefreshTimer=null;}}
-  function realtimeStop(){
-    rtClearTimers();
-    const socket=rtSocket;rtSocket=null;
-    if(socket){try{socket.onclose=null;socket.onopen=null;socket.onmessage=null;socket.onerror=null;socket.close();}catch{}}
-    const relief=realtimePollingRelief;
-    realtimePollingRelief=false;rtJoinedAt=0;rtVerified=false;
-    if(relief)inboundPollReset();
-  }
-  function rtScheduleReconnect(){
-    if(rtReconnectTimer||!session||!canEdit())return;
-    if(document.visibilityState==='hidden'||navigator.onLine===false)return;
-    rtAttempts++;if(rtAttempts>12)return;
-    const delay=Math.min(30000,1500*Math.pow(2,Math.min(rtAttempts,4)));
-    rtReconnectTimer=setTimeout(()=>{rtReconnectTimer=null;rtEnsure();},delay);
-  }
-  function realtimeOpen(){
-    let socket;try{socket=new WebSocket(rtEndpoint());}catch{rtAttempts++;return;}
-    rtSocket=socket;
-    socket.onopen=()=>{
-      if(rtSocket!==socket)return;
-      rtAttempts=0;
-      rtRef++;rtSend(socket,{topic:RT_TOPIC,event:'phx_join',payload:{config:{postgres_changes:[{event:'*',schema:'public',table:RT_TABLE}]},access_token:(session&&session.access_token)||null},ref:String(rtRef)});
-      rtHeartbeatTimer=setInterval(()=>{
-        if(rtSocket!==socket)return;
-        rtRef++;rtSend(socket,{topic:'phoenix',event:'heartbeat',payload:{},ref:String(rtRef)});
-        if(rtJoinedAt&&!rtVerified&&Date.now()-rtJoinedAt>90000){rtJoinedAt=Date.now();if(realtimePollingRelief){realtimePollingRelief=false;inboundPollReset();}}
-      },25000);
-    };
-    socket.onmessage=event=>{
-      if(rtSocket!==socket)return;
-      let message;try{message=JSON.parse(event.data);}catch{return;}
-      const topic=String(message.topic||'');
-      if(message.event==='phx_reply'){if(topic!==RT_TOPIC)return;if(message.payload&&message.payload.status==='ok'){rtJoinedAt=Date.now();rtVerified=false;rtAttempts=0;realtimePollingRelief=true;inboundPollReset();}else{try{socket.close();}catch{}}return;}
-      if(topic!==RT_TOPIC)return;
-      if(message.event==='postgres_changes'){rtVerified=true;if(rtRefreshTimer)return;rtRefreshTimer=setTimeout(()=>{rtRefreshTimer=null;refreshInboundEdits();},700);return;}
-      if(message.event==='phx_error'||message.event==='phx_close'){try{socket.close();}catch{}}
-    };
-    socket.onclose=()=>{
-      if(rtSocket!==socket)return;
-      rtSocket=null;
-      if(rtHeartbeatTimer){clearInterval(rtHeartbeatTimer);rtHeartbeatTimer=null;}
-      const relief=realtimePollingRelief;realtimePollingRelief=false;rtJoinedAt=0;rtVerified=false;
-      if(relief)inboundPollReset();
-      rtScheduleReconnect();
-    };
-    socket.onerror=()=>{try{socket.close();}catch{}};
-  }
-  function rtEnsure(){
-    if(rtSocket||rtReconnectTimer)return;
-    if(!session||!canEdit())return;
-    if(document.visibilityState==='hidden'||navigator.onLine===false)return;
-    if(rtAttempts>12)return;
-    realtimeOpen();
-  }
-  function realtimeRestart(){realtimeStop();rtAttempts=0;rtEnsure();}
-  function installRealtimeEdits(){
-    rtEnsure();
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')realtimeStop();else rtEnsure();});
-    window.addEventListener('online',()=>realtimeRestart());
-  }
   let inboundRefreshTimer=null;
-  function refreshInboundEdits(){ try{rtEnsure();}catch{} if(document.visibilityState==='hidden'||navigator.onLine===false||window.businessWriter?.canWrite?.()===false||busy===generation)return; if(!session)return; if(syncAutoPaused)return; if(Date.now()<syncCooldownUntil)return; void refresh().catch(()=>{});
+  function refreshInboundEdits(){
+    if(document.visibilityState==='hidden'||navigator.onLine===false||window.businessWriter?.canWrite?.()===false||busy===generation)return;
+    if(!session)return;
+    void refresh().catch(()=>{});
   }
-  function inboundPollMs(){return realtimePollingRelief?60000:inboundRefreshMs;}
-  function inboundPollReset(){if(inboundRefreshTimer!==null){stopInboundRefresh();startInboundRefresh();}}
   function startInboundRefresh(){
-    if(inboundRefreshTimer===null)inboundRefreshTimer=setInterval(()=>refreshInboundEdits(),inboundPollMs());
+    if(inboundRefreshTimer===null)inboundRefreshTimer=setInterval(()=>refreshInboundEdits(),inboundRefreshMs);
   }
   function stopInboundRefresh(){
     if(inboundRefreshTimer!==null){clearInterval(inboundRefreshTimer);inboundRefreshTimer=null;}
   }
-  if(sync)sync.title='Sync saved edits. While signed in and online, this tab applies cloud edits instantly from another device, with a 15 second polling fallback.';
+  if(sync)sync.title='Sync saved edits. While signed in and online, this visible editing tab refreshes cloud edits every 15 seconds.';
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='hidden')refreshInboundEdits();});
   window.addEventListener('online',()=>refreshInboundEdits());
   window.addEventListener('pagehide',stopInboundRefresh);
   window.addEventListener('pageshow',()=>{startInboundRefresh();refreshInboundEdits();});
   startInboundRefresh();
-  installRealtimeEdits();
 
   window.addEventListener('focus',()=>refreshInboundEdits());
   window.addEventListener('beforeunload',event=>{if(!window.pm221Idle?.forcingReload&&!window.pm236Session?.ending&&pending.size&&window.businessWriter?.holdsLock?.()!==false){event.preventDefault();event.returnValue='';}});
@@ -4825,7 +4751,7 @@ body.pm-global-light #page-price-master{background:var(--bg)}
   const errors=[];let timer=null,lastReport=null,returnFocus=null;
   function capture(kind){errors.push({kind,time:new Date().toISOString()});if(errors.length>50)errors.shift();}
   window.addEventListener('error',()=>capture('A page script error occurred.'));
-  window.addEventListener('unhandledrejection',e=>{if(e.reason&&e.reason.name==='AbortError'){e.preventDefault();return;}capture('An asynchronous operation failed.');});
+  window.addEventListener('unhandledrejection',()=>capture('An asynchronous operation failed.'));
   const launch=el('button','✦ AI Agent','pm-agent-launch');launch.type='button';launch.setAttribute('aria-haspopup','dialog');launch.setAttribute('aria-controls','pmBusinessAgentDialog');document.body.append(launch);
   const dialog=el('dialog',null,'pm-agent-dialog');dialog.id='pmBusinessAgentDialog';dialog.setAttribute('aria-labelledby','pmAgentTitle');
   const header=el('header'),title=el('h2','AI Agent');title.id='pmAgentTitle';const closeButton=el('button','Close ×');closeButton.type='button';closeButton.setAttribute('aria-label','Close AI Agent');header.append(title,closeButton);
@@ -5513,7 +5439,7 @@ body.pm-global-dark #confirmOk{background:#b91c1c!important;color:#fff!important
     session.loading = true;
     const requestId = ++session.requestId;
     const controller = new AbortController(); session.abort = controller;
-    const timeout = global.setTimeout(()=>controller.abort(new DOMException('Refresh timed out','AbortError')), typeof session.options.syncInventory === 'function' ? 75000 : 30000);
+    const timeout = global.setTimeout(() => controller.abort(), typeof session.options.syncInventory === 'function' ? 75000 : 30000);
     session.requestTimeout = timeout;
     session.controls.refresh.disabled = true; session.controls.export.disabled = true;
     session.controls.status.textContent = typeof session.options.syncInventory === 'function' ? 'Checking access and syncing the latest inventory…' : 'Loading published inventory…';
@@ -5621,7 +5547,7 @@ body.pm-global-dark #confirmOk{background:#b91c1c!important;color:#fff!important
     const session = active;
     if (!session) return;
     active = null; session.requestId++; session.writeId++; closeReview(session); session.drafts.clear();
-    session.abort?.abort(new DOMException('View closed','AbortError')); global.clearInterval(session.timer); global.clearTimeout(session.requestTimeout);
+    session.abort?.abort(); global.clearInterval(session.timer); global.clearTimeout(session.requestTimeout);
     session.cleanup.forEach(fn => fn()); session.downloadTimers.forEach(timer => global.clearTimeout(timer));
     session.downloadUrls.forEach(url => global.URL.revokeObjectURL(url));
     session.login?.remove();
@@ -6519,7 +6445,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
   }
  async function request(path,body,options={}){
   const token=options.token??session?.access_token,born=epoch,controller=new AbortController();requests.add(controller);
-  const timer=setTimeout(()=>controller.abort(new DOMException('Request timed out','AbortError')),30000);const abort=()=>controller.abort(new DOMException('Cancelled','AbortError'));options.signal?.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(()=>controller.abort(),30000);const abort=()=>controller.abort();options.signal?.addEventListener('abort',abort,{once:true});
   try{
    if(options.signal?.aborted)throw new DOMException('Cancelled','AbortError');
    const response=await fetch(endpoint+path,{method:body===undefined?'GET':'POST',cache:'no-store',signal:controller.signal,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
@@ -6538,7 +6464,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
   let data;try{data=await request('/rest/v1/rpc/heartbeat_business_session',{p_device_label:window.pm236Session.device()},{token});}catch(error){throw window.pm236Session.failure(error);}window.pm236Session.ack(data);pm236LastBeat=Date.now();
  }
  async function pm236EndAccess(text){
-  window.pm236Session.beginEnding();const privateStarted=started||starting,token=session?.access_token;++epoch;clearTimers();for(const c of requests)c.abort(new DOMException('Session ended or account changed','AbortError'));session=null;role=null;expiry=0;
+  window.pm236Session.beginEnding();const privateStarted=started||starting,token=session?.access_token;++epoch;clearTimers();for(const c of requests)c.abort();session=null;role=null;expiry=0;
   if(privateStarted)window.priceMasterCloud?.endForInactivity?.(text);
   cover(text);form.hidden=false;signout.hidden=true;document.getElementById('pmCloudSync').hidden=true;emit();
   if(privateStarted){location.reload();return;}
@@ -6551,9 +6477,9 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
   if(text)say(text);
  }
  async function logout(){
-  if(starting){++epoch;for(const c of requests)c.abort(new DOMException('Session ended or account changed','AbortError'));cover('Sign in again to continue.');location.reload();return;}
+  if(starting){++epoch;for(const c of requests)c.abort();cover('Sign in again to continue.');location.reload();return;}
   if(started){const result=await window.priceMasterCloud.signOut();if(result?.ok)location.reload();return;}
-  const token=session?.access_token;++epoch;clearTimers();for(const c of requests)c.abort(new DOMException('Session ended or account changed','AbortError'));session=null;role=null;expiry=0;
+  const token=session?.access_token;++epoch;clearTimers();for(const c of requests)c.abort();session=null;role=null;expiry=0;
   window.pm22Public?.stop();mode('login');form.hidden=false;signout.hidden=true;document.getElementById('pmCloudSync').hidden=true;say('Sign in to view Business Suite.');emit();
   if(token)void request('/auth/v1/logout?scope=local',{}, {token}).catch(()=>{});
  }
@@ -6595,7 +6521,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
   return result;
  }
  async function startMaster(candidate){
-  if(started||starting)return;starting=true;const transition=++epoch;clearTimers();for(const c of requests)c.abort(new DOMException('Session ended or account changed','AbortError'));mode('starting');say('Verifying Master access and opening your workspace…');
+  if(started||starting)return;starting=true;const transition=++epoch;clearTimers();for(const c of requests)c.abort();mode('starting');say('Verifying Master access and opening your workspace…');
   const assertTransition=()=>{if(transition!==epoch)throw Error('The account transition was cancelled.');};
   try{
    window.pm22Public.stop();form.removeEventListener('submit',login);signout.removeEventListener('click',userSignout);clearTimers();
@@ -6615,7 +6541,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
    role='owner';started=true;starting=false;session=null;mode('master');form.hidden=true;signout.hidden=false;
    document.dispatchEvent(new Event('DOMContentLoaded',{bubbles:true}));window.dispatchEvent(new Event('BusinessDurableReady'));emit();
    window.addEventListener('BusinessAuthChanged',()=>{if(started&&!window.pm221Idle?.forcingReload&&!window.priceMasterCloud?.isMaster?.()){cover('Your Master session ended. Sign in again to continue.');location.reload();}});
-   roleTimer=setInterval(async()=>{if(document.visibilityState==='hidden')return;if(!window.pm221Idle.checkNow())return;try{await window.priceMasterCloud.checkMasterRole();}catch(error){const st=error&&error.status;if(st===401||st===403){cover('Session expired. Sign in again.');location.reload();}}},15000);
+   roleTimer=setInterval(async()=>{if(document.visibilityState==='hidden')return;if(!window.pm221Idle.checkNow())return;try{await window.priceMasterCloud.checkMasterRole();}catch{cover('Master access could not be verified. Sign in again.');location.reload();}},15000);
   }catch(error){if(transition!==epoch)return;starting=false;cover('Master workspace did not open. '+error.message+' Reload before retrying.');form.hidden=true;signout.hidden=true;const retry=document.createElement('button');retry.textContent='Reload sign in';retry.onclick=()=>location.reload();message.after(retry);}
  }
  async function acceptUser(candidate){
@@ -6659,7 +6585,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
  window.pm22Access=Object.freeze({state:window.pm22MasterApi.state,signOut:logout});
  async function expireForIdle(){
   const privateStarted=started||starting,token=session?.access_token;
-  ++epoch;clearTimers();for(const controller of requests)controller.abort(new DOMException('Session ended or account changed','AbortError'));session=null;role=null;expiry=0;
+  ++epoch;clearTimers();for(const controller of requests)controller.abort();session=null;role=null;expiry=0;
   if(privateStarted){
    window.priceMasterCloud?.endForInactivity?.();
    cover('Signed out after 20 minutes without activity. Sign in again.');
@@ -6673,7 +6599,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
  mode('login');form.hidden=false;signout.hidden=true;document.getElementById('pmCloudSync').hidden=true;say('Sign in to view Business Suite. Your account determines Master or User access.');
  form.addEventListener('submit',login);signout.addEventListener('click',userSignout);
  const recovery=document.createElement('a');recovery.id='pm2371PasswordRecovery';recovery.href='https://daneil5126.github.io/Cal/reset-password.html';recovery.textContent='Forgot password?';form.after(recovery);
- window.addEventListener('pagehide',()=>{clearTimers();for(const c of requests)c.abort(new DOMException('Session ended or account changed','AbortError'));});
+ window.addEventListener('pagehide',()=>{clearTimers();for(const c of requests)c.abort();});
  window.addEventListener('pageshow',event=>{if(event.persisted){cover('Sign in again after returning to this page.');location.reload();}});
 })();
 </script>
