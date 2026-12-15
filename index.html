@@ -6615,7 +6615,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
    role='owner';started=true;starting=false;session=null;mode('master');form.hidden=true;signout.hidden=false;
    document.dispatchEvent(new Event('DOMContentLoaded',{bubbles:true}));window.dispatchEvent(new Event('BusinessDurableReady'));emit();
    window.addEventListener('BusinessAuthChanged',()=>{if(started&&!window.pm221Idle?.forcingReload&&!window.priceMasterCloud?.isMaster?.()){cover('Your Master session ended. Sign in again to continue.');location.reload();}});
-   roleTimer=setInterval(async()=>{if(document.visibilityState==='hidden')return;if(!window.pm221Idle.checkNow())return;try{await window.priceMasterCloud.checkMasterRole();}catch{cover('Master access could not be verified. Sign in again.');location.reload();}},15000);
+   roleTimer=setInterval(async()=>{if(document.visibilityState==='hidden')return;if(!window.pm221Idle.checkNow())return;try{await window.priceMasterCloud.checkMasterRole();}catch(error){const st=error&&error.status;if(st===401||st===403){cover('Session expired. Sign in again.');location.reload();}}},15000);
   }catch(error){if(transition!==epoch)return;starting=false;cover('Master workspace did not open. '+error.message+' Reload before retrying.');form.hidden=true;signout.hidden=true;const retry=document.createElement('button');retry.textContent='Reload sign in';retry.onclick=()=>location.reload();message.after(retry);}
  }
  async function acceptUser(candidate){
