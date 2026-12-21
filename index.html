@@ -6599,6 +6599,25 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
  mode('login');form.hidden=false;signout.hidden=true;document.getElementById('pmCloudSync').hidden=true;say('Sign in to view Business Suite. Your account determines Master or User access.');
  form.addEventListener('submit',login);signout.addEventListener('click',userSignout);
  const recovery=document.createElement('a');recovery.id='pm2371PasswordRecovery';recovery.href='https://daneil5126.github.io/Cal/reset-password.html';recovery.textContent='Forgot password?';form.after(recovery);
+ {const resetBox=document.createElement('div');resetBox.id='pmEmergencyReset';resetBox.style.cssText='margin-top:14px;font-size:13px';
+  const resetToggle=document.createElement('a');resetToggle.href='#';resetToggle.textContent='Trouble signing in? Reset connection';resetToggle.style.cssText='display:block';
+  const resetPanel=document.createElement('div');resetPanel.style.cssText='display:none;flex-direction:column;gap:8px;margin-top:8px';
+  const resetNote=document.createElement('p');resetNote.style.cssText='margin:0;opacity:.8';resetNote.textContent='Use only if sign-in keeps hanging. This clears stuck cloud requests and signs the Master account out on every device. Your data is not changed, and edits saved in this browser stay here.';
+  const resetCode=document.createElement('input');resetCode.type='password';resetCode.autocomplete='off';resetCode.placeholder='Reset code';resetCode.maxLength=200;resetCode.setAttribute('aria-label','Reset code');
+  const resetBtn=document.createElement('button');resetBtn.type='button';resetBtn.textContent='Reset connection';
+  const resetMsg=document.createElement('p');resetMsg.setAttribute('role','status');resetMsg.style.cssText='margin:0';
+  const runReset=async()=>{const codeValue=resetCode.value.trim();if(!codeValue){resetMsg.textContent='Enter the reset code.';return;}
+   resetBtn.disabled=true;resetMsg.textContent='Resetting…';const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+   try{const response=await fetch(endpoint+'/functions/v1/business-suite-reset',{method:'POST',cache:'no-store',credentials:'omit',signal:controller.signal,headers:{'Content-Type':'application/json',apikey:key},body:JSON.stringify({action:'reset',code:codeValue})});
+    let data={};try{data=await response.json();}catch(error){data={};}
+    if(response.ok&&data.ok){resetCode.value='';resetMsg.textContent='Reset complete. Reloading…';setTimeout(()=>location.reload(),1200);return;}
+    resetMsg.textContent=({INVALID_CODE:'The reset code is not correct.',RESET_LOCKED:'Too many wrong codes. Try again in 15 minutes, or use the Supabase dashboard.',RESET_NOT_CONFIGURED:'Reset is not set up yet.'})[data.error]||'The reset could not be completed. Use the Supabase dashboard instead.';
+   }catch(error){resetMsg.textContent=error?.name==='AbortError'?'The reset request timed out. Use the Supabase dashboard instead.':'The reset request failed. Check your connection and try again.';}
+   finally{clearTimeout(timer);resetBtn.disabled=false;}};
+  resetToggle.addEventListener('click',event=>{event.preventDefault();const open=resetPanel.style.display==='none';resetPanel.style.display=open?'flex':'none';if(open)resetCode.focus();});
+  resetBtn.addEventListener('click',()=>{void runReset();});
+  resetCode.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();void runReset();}});
+  resetPanel.append(resetNote,resetCode,resetBtn,resetMsg);resetBox.append(resetToggle,resetPanel);recovery.after(resetBox);}
  window.addEventListener('pagehide',()=>{clearTimers();for(const c of requests)c.abort();});
  window.addEventListener('pageshow',event=>{if(event.persisted){cover('Sign in again after returning to this page.');location.reload();}});
 })();
