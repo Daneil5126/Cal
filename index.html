@@ -6541,7 +6541,12 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
    role='owner';started=true;starting=false;session=null;mode('master');form.hidden=true;signout.hidden=false;
    document.dispatchEvent(new Event('DOMContentLoaded',{bubbles:true}));window.dispatchEvent(new Event('BusinessDurableReady'));emit();
    window.addEventListener('BusinessAuthChanged',()=>{if(started&&!window.pm221Idle?.forcingReload&&!window.priceMasterCloud?.isMaster?.()){cover('Your Master session ended. Sign in again to continue.');location.reload();}});
-   roleTimer=setInterval(async()=>{if(document.visibilityState==='hidden')return;if(!window.pm221Idle.checkNow())return;try{await window.priceMasterCloud.checkMasterRole();}catch{cover('Master access could not be verified. Sign in again.');location.reload();}},15000);
+   let roleFailures=0;
+   const roleNotice=text=>{let note=document.getElementById('pmRoleCheckNotice');if(!text){if(note)note.remove();return;}if(!note){note=document.createElement('div');note.id='pmRoleCheckNotice';note.setAttribute('role','status');note.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483000;padding:8px 12px;background:#fff3cd;color:#664d03;border-bottom:1px solid #ffda6a;font:13px/1.4 system-ui,sans-serif;text-align:center';document.body.append(note);}note.textContent=text;};
+   roleTimer=setInterval(async()=>{if(document.visibilityState==='hidden')return;if(!window.pm221Idle.checkNow())return;try{await window.priceMasterCloud.checkMasterRole();roleFailures=0;roleNotice('');}catch{roleFailures+=1;let unsaved=0;try{unsaved=Number(window.priceMasterCloud?.authState?.().pendingCount)||0;}catch{unsaved=0;}
+    if(roleFailures<3){roleNotice('Checking Master access is taking longer than usual. Retrying…');return;}
+    if(unsaved>0){roleNotice('Master access could not be verified. Your '+unsaved+' unsaved price edits are kept in this browser. Use Export pending edits, then sign in again.');return;}
+    roleNotice('');cover('Master access could not be verified. Sign in again.');location.reload();}},15000);
   }catch(error){if(transition!==epoch)return;starting=false;cover('Master workspace did not open. '+error.message+' Reload before retrying.');form.hidden=true;signout.hidden=true;const retry=document.createElement('button');retry.textContent='Reload sign in';retry.onclick=()=>location.reload();message.after(retry);}
  }
  async function acceptUser(candidate){
