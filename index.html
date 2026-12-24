@@ -3745,7 +3745,8 @@ function getFallbackRate() {
       const response=await fetch(url+path,{...options,cache:'no-store',signal:controller.signal,headers:{apikey:key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});
       if(!response.ok){
         let detail=null;try{detail=JSON.parse(await response.text());}catch{}
-        if(path.includes('/rpc/business_commit_price_edits')&&detail?.code==='40001'){const error=new Error('Another device changed these prices. This entire cloud batch was not applied. Export the pending edits and review the current server values before retrying.');error.status=response.status;error.code='BUSINESS_EDIT_CONFLICT';throw error;}
+        if(path.includes('/rpc/business_commit_price_edits')&&detail?.code==='PT429'){const error=new Error('Cloud is saving another change right now. Wait a few seconds and click Sync again.');error.status=response.status;error.code='BUSINESS_BUSY';throw error;}
+        if(path.includes('/rpc/business_commit_price_edits')&&['40001','PT409'].includes(detail?.code)){const error=new Error('Another device changed these prices. This entire cloud batch was not applied. Export the pending edits and review the current server values before retrying.');error.status=response.status;error.code='BUSINESS_EDIT_CONFLICT';throw error;}
         if(path.includes('/rpc/business_commit_price_edits')&&(response.status===404||detail?.code==='PGRST202')){const error=new Error('Safe cloud sync is not configured. Deploy the supplied CAS SQL. Local edits remain saved and pending; legacy overwrite was blocked.');error.status=response.status;throw error;}
         if(detail?.message==='BUSINESS_SESSION_REVOKED'&&track&&born===generation&&token===session?.access_token)window.dispatchEvent(new Event('PM236SessionDenied'));
         if(response.status===401&&track&&born===generation&&token===session?.access_token)lock('Session expired. Sign in again. Pending edits are retained.');
