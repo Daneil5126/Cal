@@ -6380,7 +6380,7 @@ body:has(#page-price-master.active) #pm237WorkspaceBar .pm238-pm-toolbar{display
 #pm237WorkspaceBar .pm238-pm-expand{white-space:nowrap;background:var(--ui-surface)!important;border-color:#3279d2!important;color:var(--ui-ink)!important;font-weight:700!important}
 @media(max-width:900px){#pm237WorkspaceBar .pm238-pm-library{max-width:24vw}}
 @media(max-width:600px){#pm237WorkspaceBar .pm238-pm-toolbar{flex-wrap:wrap}#pm237WorkspaceBar .pm238-pm-heading{order:3;flex:1 1 100%;margin-left:0;padding:4px 0 0;flex-wrap:wrap}#pm237WorkspaceBar .pm238-pm-library{max-width:54vw}}</style>
-<script id="pm238-master-price-toolbar-script">(()=>{'use strict';let timer=null,activeDoc=null,headingObserver=null;const items=[['btnExport','Export all products'],['pm214ExportView','Export current view'],['pm214ExportTemplate','Export edit template'],['btnExportMissing','Export missing'],['pm214UndoImport','Undo last import'],['btnAIMemory','AI memory'],['btnMobileView','All fields and filters'],['btnReset','Reset']];function install(){const frame=document.getElementById('priceMasterFrame'),shell=document.getElementById('pm237WorkspaceBar');if(!frame||!shell||!window.pm22MasterApi?.isOwner?.())return;let doc;try{doc=frame.contentDocument}catch{return}const upload=doc?.getElementById('btnUpload');if(!upload)return;let row=shell.querySelector('.pm238-pm-toolbar');if(!row){row=document.createElement('div');row.className='pm238-pm-toolbar';row.setAttribute('aria-label','Price Master tools');const news=shell.querySelector('#pm237News');if(news)news.before(row);else shell.append(row)}if(row.dataset.ready==='true'&&activeDoc===doc)return;headingObserver?.disconnect?.();activeDoc=doc;row.dataset.ready='true';row.replaceChildren();const invoke=id=>{if(!window.pm22MasterApi?.isOwner?.())return;try{frame.contentWindow.document.getElementById(id)?.click()}catch{}};const up=document.createElement('button');up.type='button';up.className='pm238-pm-upload';up.textContent='Upload price list';up.addEventListener('click',()=>invoke('btnUpload'));row.append(up);const menu=document.createElement('details');menu.className='pm238-pm-menu';const summary=document.createElement('summary');summary.textContent='Tools';menu.append(summary);const panel=document.createElement('div');panel.className='pm238-pm-panel';for(const [id,label]of items){if(!doc.getElementById(id))continue;const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{menu.open=false;invoke(id)});panel.append(b)}menu.append(panel);row.append(menu);const group=document.createElement('div');group.className='pm238-pm-heading';const title=document.createElement('strong');title.className='pm238-pm-title';title.textContent='Price Master';const version=document.createElement('span');version.className='pm238-pm-version';version.textContent=(window.businessBuildInfo?.version||'PM23.8.2')+' · Online';const library=document.createElement('span');library.className='pm238-pm-library';const expand=document.createElement('button');expand.type='button';expand.className='pm238-pm-expand';expand.addEventListener('click',()=>invoke('pm18FocusTable'));group.append(title,version,library,expand);row.append(group);const source=doc.getElementById('priceLibraryStatus'),focus=doc.getElementById('pm18FocusTable');function sync(){library.textContent=source?.textContent||'';library.title=library.textContent;expand.textContent=focus?.textContent?.trim()||'⛶ Expand table';expand.setAttribute('aria-pressed',focus?.getAttribute('aria-pressed')||'false');expand.setAttribute('aria-label',focus?.getAttribute('aria-label')||'Expand product table');expand.title=expand.getAttribute('aria-label')}sync();if(source||focus){const mo=new MutationObserver(sync);if(source)mo.observe(source,{childList:true,subtree:true,characterData:true});if(focus)mo.observe(focus,{attributes:true,childList:true,subtree:true,characterData:true});headingObserver=mo}let style=doc.getElementById('pm238-english-tools');if(!style){style=doc.createElement('style');style.id='pm238-english-tools';doc.head.append(style)}style.textContent='.pm238-tools>summary{font-size:0!important}.pm238-tools>summary:after{content:"Tools";font:inherit;font-size:13px}';const old=doc.querySelector('.test-banner .toolbar-actions');if(old)old.style.setProperty('display','none','important')}function start(){if(timer)return;timer=setInterval(()=>{install();const f=document.getElementById('priceMasterFrame');if(f?.contentDocument?.getElementById('btnUpload')){clearInterval(timer);timer=null}},500)}document.addEventListener('DOMContentLoaded',start);window.addEventListener('PM22RoleChanged',start);window.addEventListener('BusinessAuthChanged',start);document.addEventListener('click',e=>{if(e.target.closest('[data-page="price-master"]'))start()});start()})();</script>
+<script id="pm238-master-price-toolbar-script">(()=>{'use strict';let timer=null,activeDoc=null,headingObserver=null;const items=[['btnExport','Export all products'],['pm214ExportView','Export current view'],['pm214ExportTemplate','Export edit template'],['btnExportMissing','Export missing'],['pm214UndoImport','Undo last import'],['btnAIMemory','AI memory'],['btnMobileView','All fields and filters'],['btnReset','Reset']];function install(){const frame=document.getElementById('priceMasterFrame'),shell=document.getElementById('pm237WorkspaceBar');if(!frame||!shell||!window.pm22MasterApi?.isOwner?.())return;let doc;try{doc=frame.contentDocument}catch{return}const upload=doc?.getElementById('btnUpload');if(!upload)return;let row=shell.querySelector('.pm238-pm-toolbar');if(!row){row=document.createElement('div');row.className='pm238-pm-toolbar';row.setAttribute('aria-label','Price Master tools');const news=shell.querySelector('#pm237News');if(news)news.before(row);else shell.append(row)}if(row.dataset.ready==='true'&&activeDoc===doc)return;headingObserver?.disconnect?.();activeDoc=doc;row.dataset.ready='true';row.replaceChildren();const invoke=id=>{if(!window.pm22MasterApi?.isOwner?.())return;try{frame.contentWindow.document.getElementById(id)?.click()}catch{}};const up=document.createElement('button');up.type='button';up.className='pm238-pm-upload';up.textContent='Upload price list';up.addEventListener('click',()=>invoke('btnUpload'));row.append(up);const menu=document.createElement('details');menu.className='pm238-pm-menu';const summary=document.createElement('summary');summary.textContent='Tools';menu.append(summary);const panel=document.createElement('div');panel.className='pm238-pm-panel';for(const [id,label]of items){if(!doc.getElementById(id))continue;const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',()=>{menu.open=false;invoke(id)});panel.append(b)}menu.append(panel);row.append(menu);const pubAll=document.createElement('button');pubAll.type='button';pubAll.id='pmPublishAll';pubAll.className='pm238-pm-upload';pubAll.textContent='Publish All';pubAll.title='Review what changed, then publish to Users';pubAll.style.background='#16a34a';pubAll.style.borderColor='#16a34a';pubAll.addEventListener('click',()=>{try{window.pmPublishAll&&window.pmPublishAll.run();}catch(error){}});row.append(pubAll);const group=document.createElement('div');group.className='pm238-pm-heading';const title=document.createElement('strong');title.className='pm238-pm-title';title.textContent='Price Master';const version=document.createElement('span');version.className='pm238-pm-version';version.textContent=(window.businessBuildInfo?.version||'PM23.8.2')+' · Online';const library=document.createElement('span');library.className='pm238-pm-library';const expand=document.createElement('button');expand.type='button';expand.className='pm238-pm-expand';expand.addEventListener('click',()=>invoke('pm18FocusTable'));group.append(title,version,library,expand);row.append(group);const source=doc.getElementById('priceLibraryStatus'),focus=doc.getElementById('pm18FocusTable');function sync(){library.textContent=source?.textContent||'';library.title=library.textContent;expand.textContent=focus?.textContent?.trim()||'⛶ Expand table';expand.setAttribute('aria-pressed',focus?.getAttribute('aria-pressed')||'false');expand.setAttribute('aria-label',focus?.getAttribute('aria-label')||'Expand product table');expand.title=expand.getAttribute('aria-label')}sync();if(source||focus){const mo=new MutationObserver(sync);if(source)mo.observe(source,{childList:true,subtree:true,characterData:true});if(focus)mo.observe(focus,{attributes:true,childList:true,subtree:true,characterData:true});headingObserver=mo}let style=doc.getElementById('pm238-english-tools');if(!style){style=doc.createElement('style');style.id='pm238-english-tools';doc.head.append(style)}style.textContent='.pm238-tools>summary{font-size:0!important}.pm238-tools>summary:after{content:"Tools";font:inherit;font-size:13px}';const old=doc.querySelector('.test-banner .toolbar-actions');if(old)old.style.setProperty('display','none','important')}function start(){if(timer)return;timer=setInterval(()=>{install();const f=document.getElementById('priceMasterFrame');if(f?.contentDocument?.getElementById('btnUpload')){clearInterval(timer);timer=null}},500)}document.addEventListener('DOMContentLoaded',start);window.addEventListener('PM22RoleChanged',start);window.addEventListener('BusinessAuthChanged',start);document.addEventListener('click',e=>{if(e.target.closest('[data-page="price-master"]'))start()});start()})();</script>
 <script id="pm237-status-bar" type="application/x-pm215-deferred">/* Presentation only. Existing status nodes and button handlers retain ownership. */
 (()=>{'use strict';let installed=false,frame=0,paused=false,resize;
  const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls;if(text)n.textContent=text;return n;};
@@ -7172,6 +7172,126 @@ function boot(){
  window.addEventListener('PM22RoleChanged',changed);window.addEventListener('BusinessAuthChanged',changed);changed();
 }
 boot();
+})();
+</script>
+
+<script>
+(()=>{'use strict';
+ const LABELS={name:'Name',location:'Location',available:'Available',unitCost:'Unit cost',landingCost:'Landing cost',minSellPrice:'Min sell price',supportUSD:'Support (USD)',supportRM:'Support (RM)',afterSupport:'After support',msdp:'MSDP',msrp:'MSRP'};
+ const SENSITIVE=['unitCost','landingCost','minSellPrice','supportUSD','supportRM','afterSupport'];
+ const MAX_ROWS=300;
+ let busy=false;
+ const el=(tag,text,css)=>{const n=document.createElement(tag);if(text!==undefined&&text!==null)n.textContent=String(text);if(css)n.style.cssText=css;return n;};
+ const fmt=v=>v===undefined||v===null||v===''?'\u2014':typeof v==='number'?String(Math.round(v*100)/100):String(v);
+ const same=(a,b)=>typeof a==='number'&&typeof b==='number'?Math.abs(a-b)<0.005:(a==null?'':a)===(b==null?'':b);
+ const labelOf=f=>LABELS[f]||f;
+ function setBusy(flag,text){busy=flag;const b=document.getElementById('pmPublishAll');if(b){b.disabled=flag;b.textContent=text||'Publish All';}}
+ function notice(text,kind){
+  let n=document.getElementById('pmPublishAllNotice');if(n)n.remove();
+  n=el('div',text,'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483200;max-width:min(92vw,720px);padding:10px 16px;border-radius:10px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35);color:#fff;background:'+(kind==='error'?'#b91c1c':kind==='ok'?'#15803d':'#334155'));
+  n.id='pmPublishAllNotice';n.setAttribute('role','status');document.body.append(n);setTimeout(()=>{if(n.isConnected)n.remove();},kind==='error'?14000:9000);
+ }
+ async function fetchPublished(api){
+  const out=[];let offset=0;
+  for(let guard=0;guard<100;guard++){
+   const page=await api.request('/rest/v1/rpc/public_get_business_view',{p_offset:offset,p_limit:500});
+   if(!page||!Array.isArray(page.products))throw new Error('Could not read what Users currently see.');
+   out.push(...page.products);
+   if(!page.hasMore||!page.products.length)break;
+   offset+=page.products.length;
+  }
+  return out;
+ }
+ function diff(published,next,fields){
+  const old=new Map(published.map(p=>[String(p.id),p]));const seen=new Set();const changed=[],added=[];
+  for(const p of next){
+   const id=String(p.id);seen.add(id);const o=old.get(id);
+   if(!o){added.push(p);continue;}
+   const changes=[];
+   for(const f of fields){if(f==='id')continue;if(!same(o[f],p[f]))changes.push([f,o[f],p[f]]);}
+   if(changes.length)changed.push({id,name:p.name,changes});
+  }
+  const removed=published.filter(p=>!seen.has(String(p.id)));
+  return{changed,added,removed};
+ }
+ function dialog(info){
+  return new Promise(resolve=>{
+   const previous=document.activeElement;
+   const overlay=el('div',undefined,'position:fixed;inset:0;z-index:2147483100;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:16px');
+   const box=el('div',undefined,'background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:12px;max-width:900px;width:100%;max-height:90vh;display:flex;flex-direction:column;font:14px/1.45 system-ui,sans-serif;box-shadow:0 20px 60px rgba(0,0,0,.5)');
+   box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','Publish to Users');
+   const total=info.d.changed.length+info.d.added.length+info.d.removed.length;
+   const head=el('div',undefined,'padding:16px 20px;border-bottom:1px solid #334155');
+   head.append(el('div',total?'Publish to Users':'Nothing to publish','font-size:18px;font-weight:700'));
+   head.append(el('div',total?info.d.changed.length+' changed \u00b7 '+info.d.added.length+' new \u00b7 '+info.d.removed.length+' removed':'Users already see exactly this data.','margin-top:4px'));
+   head.append(el('div','Users currently see '+info.publishedCount+' products (last published '+info.publishedAt+'). After publishing they will see '+info.nextCount+'.','margin-top:4px;opacity:.75;font-size:13px'));
+   const body=el('div',undefined,'padding:12px 20px;overflow:auto;flex:1');
+   if(info.sensitive.length){body.append(el('div','Users can also see these columns (already enabled in User access settings): '+info.sensitive.map(labelOf).join(', ')+'.','margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#422006;color:#fde68a;font-size:13px'));}
+   if(total){
+    const table=el('table',undefined,'width:100%;border-collapse:collapse;font-size:13px');
+    const thead=el('tr');for(const h of['Item code','Name','What changes']){thead.append(el('th',h,'text-align:left;padding:6px 8px;border-bottom:1px solid #334155;position:sticky;top:0;background:#0f172a'));}
+    table.append(thead);
+    let shown=0;const row=(id,name,text,color)=>{if(shown>=MAX_ROWS)return;shown++;const tr=el('tr');tr.append(el('td',id,'padding:5px 8px;border-bottom:1px solid #1e293b;font-family:ui-monospace,monospace;white-space:nowrap'),el('td',name||'','padding:5px 8px;border-bottom:1px solid #1e293b'),el('td',text,'padding:5px 8px;border-bottom:1px solid #1e293b;color:'+color));table.append(tr);};
+    for(const c of info.d.changed)row(c.id,c.name,c.changes.map(([f,a,b])=>labelOf(f)+' '+fmt(a)+' \u2192 '+fmt(b)).join('; '),'#e2e8f0');
+    for(const p of info.d.added)row(String(p.id),p.name,'New product','#86efac');
+    for(const p of info.d.removed)row(String(p.id),p.name,'Removed from the Users\u2019 view','#fca5a5');
+    body.append(table);
+    if(total>shown)body.append(el('div','Showing the first '+shown+' of '+total+' items. All '+total+' will be published.','margin-top:8px;opacity:.75;font-size:13px'));
+   }
+   const foot=el('div',undefined,'padding:12px 20px;border-top:1px solid #334155;display:flex;gap:10px;justify-content:flex-end');
+   const cancel=el('button',total?'Cancel':'Close','padding:8px 16px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer');cancel.type='button';
+   const ok=el('button','Publish to Users','padding:8px 16px;border-radius:8px;border:1px solid #16a34a;background:#16a34a;color:#fff;font-weight:600;cursor:pointer');ok.type='button';
+   foot.append(cancel);if(total)foot.append(ok);
+   box.append(head,body,foot);overlay.append(box);document.body.append(overlay);
+   const finish=value=>{document.removeEventListener('keydown',onKey,true);overlay.remove();try{previous&&previous.focus&&previous.focus();}catch(error){}resolve(value);};
+   const onKey=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finish(false);}};
+   document.addEventListener('keydown',onKey,true);
+   cancel.addEventListener('click',()=>finish(false));ok.addEventListener('click',()=>finish(true));
+   cancel.focus();
+  });
+ }
+ function friendly(error){
+  const raw=typeof error?.message==='string'?error.message:'';
+  if(/^(Sign in|Some price edits|Inventory is not loaded|Current Inventory|Could not read|The server (returned|did not))/.test(raw))return raw;
+  if(/revision|conflict|stale|409/i.test(raw)||error?.status===409)return 'What Users see changed while you were reviewing. Nothing was published. Click Publish All again.';
+  if(/Wait for pending price edits/i.test(raw))return 'Some price edits are not saved to the cloud yet. Click Sync, then try again.';
+  return 'Publishing was not confirmed. Nothing was changed. Check your connection and Master access, then try again.';
+ }
+ async function run(){
+  if(busy)return;
+  const api=window.pm22MasterApi;
+  try{
+   if(!api||!api.isOwner||!api.isOwner())throw new Error('Sign in with the Master account first.');
+   setBusy(true,'Checking\u2026');
+   const cloud=window.priceMasterCloud;
+   if(cloud&&cloud.syncNow)await cloud.syncNow();
+   if(cloud&&cloud.authState&&cloud.authState().pendingCount)throw new Error('Some price edits are not saved to the cloud yet. Click Sync, resolve any conflict, then try again.');
+   if(typeof window.pm22BuildPublicSource!=='function'||typeof window.pm234GetSyncCalculation!=='function')throw new Error('Inventory is not loaded yet. Open the Dashboard once, then try again.');
+   const state=await api.request('/rest/v1/rpc/master_get_business_view',{});
+   if(!state||!Number.isSafeInteger(state.revision)||!state.policy||!Array.isArray(state.policy.fields))throw new Error('The server returned an invalid settings response.');
+   const products=await window.pm22BuildPublicSource();
+   if(!Array.isArray(products)||!products.length||products.length>19999)throw new Error('Current Inventory is empty or invalid. Load Inventory (Sync) before publishing.');
+   const published=await fetchPublished(api);
+   const fields=state.policy.fields.filter(f=>Object.prototype.hasOwnProperty.call(LABELS,f));
+   const d=diff(published,products,fields);
+   const sensitive=state.policy.fields.filter(f=>SENSITIVE.includes(f));
+   let when='never';
+   if(typeof state.publishedAt==='string'&&Number.isFinite(Date.parse(state.publishedAt)))when=new Intl.DateTimeFormat('en-MY',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(state.publishedAt))+' MYT';
+   setBusy(true,'Waiting for you\u2026');
+   const confirmed=await dialog({d,sensitive,publishedCount:published.length,nextCount:products.length,publishedAt:when});
+   if(!confirmed){notice('Nothing was published.');return;}
+   setBusy(true,'Publishing\u2026');
+   const body={p_products:products,p_policy:state.policy,p_expected_revision:state.revision,p_calculation:window.pm234GetSyncCalculation(),p_allow_sensitive:sensitive.length>0};
+   let result;
+   try{result=await api.request('/rest/v1/rpc/master_publish_business_view_with_sync',body);}
+   catch(error){if(!error||error.status!==404)throw error;delete body.p_calculation;result=await api.request('/rest/v1/rpc/master_publish_business_view',body);}
+   if(!result||!Number.isSafeInteger(result.revision)||result.revision<=state.revision)throw new Error('The server did not confirm the publication.');
+   try{window.dispatchEvent(new CustomEvent('PM22PublicViewChanged',{detail:{revision:result.revision,productCount:result.productCount}}));}catch(error){}
+   notice('Published to Users: '+d.changed.length+' changed, '+d.added.length+' new, '+d.removed.length+' removed (revision '+result.revision+').','ok');
+  }catch(error){notice(friendly(error),'error');}
+  finally{setBusy(false);}
+ }
+ window.pmPublishAll=Object.freeze({run});
 })();
 </script>
 </body>
